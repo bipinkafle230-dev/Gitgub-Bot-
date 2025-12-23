@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Scout - GitHub Assistant</title>
+    <style>
+        /* Modernized Styles */
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f0f2f5; margin: 0; }
+        
+        .chat-launcher {
+            position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px;
+            background: #24292f; border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 1000; transition: transform 0.3s ease;
+        }
+        .chat-launcher:hover { transform: scale(1.1); }
+        .chat-launcher img { width: 35px; height: 35px; filter: invert(1); }
+
+        .chat-container { 
+            width: 380px; height: 600px; background: white; border-radius: 16px; 
+            position: fixed; bottom: 90px; right: 20px; display: none; 
+            flex-direction: column; box-shadow: 0 12px 28px rgba(0,0,0,0.2); 
+            overflow: hidden; border: 1px solid #e1e4e8; z-index: 1000;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .chat-header { 
+            background: #24292f; color: white; padding: 16px; 
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .header-info { display: flex; align-items: center; gap: 12px; }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; background: #fff; }
+
+        .chat-box { 
+            flex: 1; padding: 15px; overflow-y: auto; display: flex; 
+            flex-direction: column; gap: 12px; background-color: #ffffff;
+        }
+        .message { padding: 12px 16px; border-radius: 18px; max-width: 85%; font-size: 14px; line-height: 1.4; }
+        .bot { background: #f1f0f0; color: #24292f; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .user { background: #0969da; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+
+        .options-container { 
+            padding: 15px; display: flex; flex-wrap: wrap; gap: 8px; 
+            border-top: 1px solid #eee; background: #fff;
+        }
+        button { 
+            padding: 8px 14px; border: 1px solid #d0d7de; border-radius: 6px; 
+            background: #f6f8fa; color: #24292f; cursor: pointer; 
+            transition: 0.2s; font-size: 13px; font-weight: 600;
+        }
+        button:hover { background: #0969da; color: white; border-color: #0969da; }
+        
+        .repo-link { 
+            display: block; color: #0969da; text-decoration: none; 
+            font-weight: bold; margin-top: 5px; font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="chat-launcher" onclick="toggleChat()">
+    <img src="https://cdn-icons-png.flaticon.com/512/25/25231.png" alt="GitHub Logo">
+</div>
+
+<div class="chat-container" id="chatContainer">
+    <div class="chat-header">
+        <div class="header-info">
+            <img src="https://github.com/identicons/jason.png" alt="Bot" class="avatar">
+            <span>Project Scout</span>
+        </div>
+        <div class="close-btn" style="cursor:pointer" onclick="toggleChat()">✕</div>
+    </div>
+    <div id="chat-box" class="chat-box"></div>
+    <div id="options-container" class="options-container"></div>
+</div>
+
+<script>
+    const chatBox = document.getElementById('chat-box');
+    const optionsContainer = document.getElementById('options-container');
+    const chatContainer = document.getElementById('chatContainer');
+    
+    // CONFIGURATION: Replace with your GitHub Username
+    const GITHUB_USERNAME = "bipinkafle230-dev"; 
+    let isChatInitialized = false;
+
+    function toggleChat() {
+        const isVisible = chatContainer.style.display === 'flex';
+        chatContainer.style.display = isVisible ? 'none' : 'flex';
+        if (!isVisible && !isChatInitialized) {
+            initChat();
+            isChatInitialized = true;
+        }
+    }
+
+    function addMessage(text, sender, isHTML = false) {
+        const div = document.createElement('div');
+        div.className = `message ${sender}`;
+        if (isHTML) div.innerHTML = text;
+        else div.innerText = text;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function showOptions(options) {
+        optionsContainer.innerHTML = '';
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.innerText = opt.text;
+            btn.onclick = () => {
+                addMessage(opt.text, 'user');
+                opt.action();
+            };
+            optionsContainer.appendChild(btn);
+        });
+    }
+
+    function initChat() {
+        setTimeout(() => {
+            addMessage("Hi! I'm your Project Assistant. I can help you explore my GitHub repositories. What are you looking for?", "bot");
+            showOptions([
+                { text: "View All Projects", action: fetchRepos },
+                { text: "Filter by Category", action: filterCategory },
+                { text: "Contact Developer", action: showContact }
+            ]);
+        }, 500);
+    }
+
+    async function fetchRepos() {
+        addMessage("Fetching my latest repositories from GitHub...", "bot");
+        try {
+            const response = await fetch(`https://api.github.com/users/${bipinkafle230-dev}/repos?sort=updated&per_page=5`);
+            const repos = await response.json();
+            
+            if (repos.length === 0) {
+                addMessage("I couldn't find any public repositories.", "bot");
+            } else {
+                let repoList = "Here are my most recent projects:<br>";
+                repos.forEach(repo => {
+                    repoList += `<a class="repo-link" href="${repo.html_url}" target="_blank">🔗 ${repo.name}</a>`;
+                });
+                addMessage(repoList, "bot", true);
+            }
+        } catch (error) {
+            addMessage("Sorry, I couldn't connect to GitHub right now.", "bot");
+        }
+        resetOptions();
+    }
+
+    function filterCategory() {
+        addMessage("Which tech stack are you interested in?", "bot");
+        showOptions([
+            { text: "Web Apps (JS/HTML)", action: () => searchTopic('web') },
+            { text: "Python/Data", action: () => searchTopic('python') },
+            { text: "Mobile/Others", action: () => searchTopic('mobile') }
+        ]);
+    }
+
+    async function searchTopic(topic) {
+        addMessage(`Searching for ${topic} projects...`, "bot");
+        // This simulates a filter or links to a GitHub search
+        const searchUrl = `https://github.com/${GITHUB_USERNAME}?tab=repositories&q=${topic}`;
+        addMessage(`You can find my ${topic} related work here: <br><a class="repo-link" href="${searchUrl}" target="_blank">Open GitHub Search</a>`, "bot", true);
+        resetOptions();
+    }
+
+    function showContact() {
+        addMessage("You can reach me via email or LinkedIn for collaborations!", "bot");
+        addMessage("📧 email@example.com", "bot");
+        resetOptions();
+    }
+
+    function resetOptions() {
+        showOptions([
+            { text: "Back to Start", action: initChat },
+            { text: "Visit GitHub Profile", action: () => window.open(`https://github.com/${GITHUB_USERNAME}`, '_blank') }
+        ]);
+    }
+</script>
+
+</body>
+</html>
